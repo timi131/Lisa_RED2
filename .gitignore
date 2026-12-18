@@ -1,0 +1,9 @@
+*.csv
+*.xlsx
+*.zip
+*-SMS-*.html
+__pycache__/
+*.pyc
+.DS_Store
+.env
+.venv/
