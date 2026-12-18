@@ -100,4 +100,4 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, result)
 
 if __name__ == '__main__':
-    HTTPServer((os.getenv('SMS_HOST','127.0.0.1'),8080), Handler).serve_forever()
+    HTTPServer((os.getenv('SMS_HOST','127.0.0.1'), int(os.getenv('SMS_PORT','8080'))), Handler).serve_forever()
