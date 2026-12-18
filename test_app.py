@@ -5,15 +5,33 @@ from pathlib import Path
 from unittest.mock import Mock
 from app import Handler
 
-def request(body):
+def request(body, path="/calculate"):
     conn = Mock()
-    conn.makefile.return_value = io.BytesIO(b'POST /calculate HTTP/1.0\r\nX-SMS: 1\r\nContent-Length: '+str(len(body)).encode()+b'\r\n\r\n'+body)
+    conn.makefile.return_value = io.BytesIO(b'POST '+path.encode()+b' HTTP/1.0\r\nX-SMS: 1\r\nContent-Length: '+str(len(body)).encode()+b'\r\n\r\n'+body)
     Handler(conn, ('127.0.0.1',1), None)
     response = b''.join(call.args[0] for call in conn.sendall.call_args_list)
     headers, value = response.split(b'\r\n\r\n',1)
     return int(headers.split()[1]),json.loads(value)
 
 class Tests(unittest.TestCase):
+    def test_routes(self):
+        for path, expected in [('/', b'200'), ('/apps/analyzatorsms', b'308'),
+                               ('/apps/analyzatorsms/?v=1', b'200'),
+                               ('/apps/analyzatorsms/health', b'200'),
+                               ('/health', b'200'), ('/apps/other/', b'404')]:
+            conn = Mock()
+            conn.makefile.return_value = io.BytesIO(
+                f'GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n'.encode())
+            Handler(conn, ('127.0.0.1',1), None)
+            raw = b''.join(call.args[0] for call in conn.sendall.call_args_list)
+            self.assertEqual(raw.split()[1], expected)
+            if expected == b'308':
+                self.assertIn(b'Location: /apps/analyzatorsms/', raw)
+            elif path.endswith('health'):
+                self.assertIn(b'redsms-local', raw)
+            elif expected == b'200':
+                self.assertIn(b"fetch('./calculate'", raw)
+
     def test_invalid(self):
         self.assertEqual(request(b'invalid')[0],400)
 
@@ -33,6 +51,9 @@ class Tests(unittest.TestCase):
                     w.writerow(row)
         code,d=request(f.getvalue().encode('cp1251'))
         self.assertEqual(code,200)
+        status, prefixed = request(f.getvalue().encode('cp1251'), '/apps/analyzatorsms/calculate')
+        self.assertEqual(status, 200)
+        self.assertEqual(prefixed['operators'], d['operators'])
         self.assertEqual([x[1] for x in d['operators'][0]['bins']],[1,1,2,2,2,1])
         self.assertEqual(d['operators'][1]['sms'],0)
         self.assertEqual(d['duplicates'],2*d['sms'])

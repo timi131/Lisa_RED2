@@ -16,7 +16,7 @@ footer{padding:8px 0}#status{color:#16765a}details{margin-top:18px}summary{curso
 @media(max-width:850px){.grid{grid-template-columns:1fr}main{padding:22px 14px}section,article{padding:16px}}
 @media print{header,#upload,button,a,details{display:none}main{padding:0}body{background:white}article{break-inside:avoid;padding:10px}.grid{grid-template-columns:repeat(3,1fr);gap:6px}td,th{font-size:11px;padding:6px 0}}
 </style>
-<header><nav><strong><span>RED</span>SMS</strong><small>Локальная обработка</small></nav></header>
+<header><nav><strong><span>RED</span>SMS</strong><small>Анализ SMS</small></nav></header>
 <main><h1>Анализ SMS-рассылок</h1><p>Сколько сообщений получил каждый абонент за период — по Билайну, МТС и МегаФону.</p>
 <section id="upload">
 <div id="drop">
@@ -60,7 +60,7 @@ $('run').onclick=async()=>{
  $('error').textContent=''
  $('result').hidden=true
  try{
-  const response=await fetch('/calculate',{method:'POST',headers:{'X-SMS':'1'},body:source})
+  const response=await fetch('./calculate',{method:'POST',headers:{'X-SMS':'1'},body:source})
   const d=await response.json()
   if(!response.ok){$('error').textContent=d.error||'Ошибка обработки CSV';return}
   $('period').textContent=d.period

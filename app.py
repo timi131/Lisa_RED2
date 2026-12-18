@@ -57,7 +57,15 @@ def analyze(path):
     data['excel'] = workbook(data)
     return data
 
+PREFIX = '/apps/analyzatorsms'
+
 class Handler(BaseHTTPRequestHandler):
+    def route(self):
+        path = self.path.partition('?')[0]
+        if path.startswith(PREFIX + '/'):
+            return path[len(PREFIX):]
+        return path
+
     def reply(self, status, data):
         html = isinstance(data, bytes)
         body = data if html else json.dumps(data).encode()
@@ -69,15 +77,20 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path == '/':
+        path = self.route()
+        if path == PREFIX:
+            self.send_response(308)
+            self.send_header('Location', PREFIX + '/')
+            self.end_headers()
+        elif path == '/':
             self.reply(200, (ROOT/'index.html').read_bytes())
-        elif self.path == '/health':
+        elif path == '/health':
             self.reply(200, {'service':'redsms-local'})
         else:
             self.reply(404, {})
 
     def do_POST(self):
-        if self.path != '/calculate' or self.headers.get('X-SMS') != '1':
+        if self.route() != '/calculate' or self.headers.get('X-SMS') != '1':
             return self.reply(403, {})
         try:
             size = int(self.headers.get('Content-Length','0'))
