@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REDSMS · Анализ рассылок</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6fa;color:#192237;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:white;border-bottom:1px solid #e6e9f1}nav,main{max-width:1160px;margin:auto;padding:0 24px}nav,.line{display:flex;align-items:center;gap:14px;flex-wrap:wrap}nav{height:72px}strong{font-size:23px;letter-spacing:-1px;font-weight:900}strong span{color:#e52341}small,p,footer{color:#626d82;font-size:14px}nav small{margin-left:auto}nav small:before{content:"";display:inline-block;background:#179774;width:8px;height:8px;border-radius:50%;margin-right:8px}
+main{padding-top:40px;padding-bottom:48px}h1,h2,p{margin:0}h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1.3px}h2{font-size:20px;letter-spacing:-.4px}p{margin-top:5px}
+section,article{background:white;border-radius:20px;border:1px solid #e3e7ef;padding:24px}section{margin:24px 0}
+#drop{text-align:center;border:2px dashed #cdd3e0;border-radius:15px;padding:38px 12px;background:#fafbfe;cursor:pointer}#drop:hover,#drop.over{border-color:#e52341;background:#fff6f7}
+svg{color:#e52341;background:#ffe8ec;padding:14px;border-radius:18px;margin-bottom:12px}
+button,a{font:inherit;font-weight:600;cursor:pointer;background:#de1f3d;color:white;border:0;border-radius:11px;padding:12px 21px;text-decoration:none;display:inline-block}button:hover,a:hover{filter:brightness(.93)}button:disabled{opacity:.55;cursor:wait}#pick{margin-top:22px}.lite{background:#edf0f6;color:#29344a}
+.line{justify-content:space-between}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:20px 0}
+article b{display:block;font-size:30px;letter-spacing:-1px}article:first-child b,#error{color:#cf1837}article{min-width:0}#error{margin:12px 0}#error:empty{display:none}#filename{overflow-wrap:anywhere;max-width:100%}
+table{width:100%;border-collapse:collapse;margin-top:16px;font-size:14px}td,th{padding:10px 0;text-align:right;border-top:1px solid #edf0f5}th{font-weight:500;color:#69758a}td:first-child,th:first-child{text-align:left}tr:last-child{font-weight:700}i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:9px}
+footer{padding:8px 0}#status{color:#16765a}details{margin-top:18px}summary{cursor:pointer;font-weight:600}
+@media(max-width:850px){.grid{grid-template-columns:1fr}main{padding:22px 14px}section,article{padding:16px}}
+@media print{header,#upload,button,a,details{display:none}main{padding:0}body{background:white}article{break-inside:avoid;padding:10px}.grid{grid-template-columns:repeat(3,1fr);gap:6px}td,th{font-size:11px;padding:6px 0}}
+</style>
+<header><nav><strong><span>RED</span>SMS</strong><small>Локальная обработка</small></nav></header>
+<main><h1>Анализ SMS-рассылок</h1><p>Сколько сообщений получил каждый абонент за период — по Билайну, МТС и МегаФону.</p>
+<section id="upload">
+<div id="drop">
+<svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+<h2>Перетащите детализацию сюда</h2><p>CSV до 64 МБ · Windows-1251 · разделитель «;»</p>
+<button id="pick">Выбрать CSV</button></div>
+<input hidden id="file" type="file" accept=".csv">
+<div id="selected" hidden><div class="line"><div id="filename"></div><button class="lite" id="change">Другой файл</button><button id="run">Рассчитать</button></div></div>
+<div role="alert" id="error"></div></section>
+<div id="result" hidden>
+<div class="line"><div><h2>Результаты расчёта</h2><p id="period"></p></div><div><button class="lite" onclick="window.print()">Печать / PDF</button> <a id="excel" download="REDSMS.xlsx">Скачать Excel</a></div></div>
+<div class="grid" id="summary"></div><div class="grid" id="operators"></div>
+<div id="status">✓ Проверки пройдены. Суммы по интервалам и количество SMS совпадают с исходными данными после фильтрации.</div></div>
+<footer>Учитываются SMS, принятые SMS-центром. Фактическая доставка на телефон не проверяется.
+<details><summary>Как устроен расчёт</summary><p>Учитываем только тип sms и статус smsc_success. Номера приводим к единому формату. Дубли по номеру, дате создания и тексту учитываем один раз. Сегменты не суммируем. Период определяем по всем строкам файла. В общем итоге одинаковый номер у разных операторов считается один раз. После расчёта временный CSV удаляется.</p></details></footer></main>
+<script>
+const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('ru-RU')
+let source
+$('drop').onclick=$('change').onclick=()=>$('file').click()
+$('file').onchange=e=>selectFile(e.target.files[0])
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
+$('drop').ondragleave=()=>$('drop').classList.remove('over')
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');selectFile(e.dataTransfer.files[0])}
+function selectFile(f){
+ if(!f)return
+ $('file').value=''
+ $('result').hidden=true
+ $('error').textContent=''
+ source=null
+ $('selected').hidden=true
+ $('drop').hidden=false
+ if(!/\.csv$/i.test(f.name)||!f.size||f.size>64*1024**2){$('error').textContent='Выберите непустой CSV до 64 МБ.';return}
+ source=f
+ $('filename').textContent=f.name+' · '+(f.size/1048576).toFixed(2)+' МБ'
+ $('selected').hidden=false
+ $('drop').hidden=true
+}
+$('run').onclick=async()=>{
+ $('run').disabled=$('change').disabled=true
+ $('run').textContent='Считаем…'
+ $('error').textContent=''
+ $('result').hidden=true
+ try{
+  const response=await fetch('/calculate',{method:'POST',headers:{'X-SMS':'1'},body:source})
+  const d=await response.json()
+  if(!response.ok){$('error').textContent=d.error||'Ошибка обработки CSV';return}
+  $('period').textContent=d.period
+  $('excel').href='data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,'+d.excel
+  $('summary').innerHTML=[['Уникальные абоненты',d.total],['Принято SMS',d.sms],['Исключено дублей',d.duplicates]].map(([label,n])=>'<article><small>'+label+'</small><b>'+fmt(n)+'</b></article>').join('')
+  $('operators').innerHTML=d.operators.map((o,i)=>{
+   const title='<article><h2><i style="background:'+['#ffbf00','#ed142c','#00ae77'][i]+'"></i>'+o.name+'</h2>'
+   if(!o.sms)return title+'<p>Нет данных по оператору</p></article>'
+   return title+'<p>'+fmt(o.sms)+' SMS</p><table><tr><th>На абонента</th><th>Абонентов</th></tr>'+[...o.bins,['Всего',o.total]].map(([label,n])=>'<tr><td>'+label+'</td><td>'+fmt(n)+'</td></tr>').join('')+'</table></article>'
+  }).join('')
+  $('result').hidden=false
+ }catch(e){$('error').textContent='Не удалось получить отчёт. Проверьте, запущен ли сервис.'}
+ finally{$('run').disabled=$('change').disabled=false;$('run').textContent='Рассчитать'}
+}
+</script></html>
